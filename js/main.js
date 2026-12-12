@@ -35,15 +35,36 @@
 
   // Mobil menü
   var burger = document.querySelector('.burger');
-  var mm = document.getElementById('mobile-menu');
-  if (burger && mm) {
-    burger.addEventListener('click', function () {
-      var open = burger.getAttribute('aria-expanded') === 'true';
-      burger.setAttribute('aria-expanded', String(!open));
-      burger.setAttribute('aria-label', open ? 'Menüyü aç' : 'Menüyü kapat');
-      mm.hidden = open;
+  var mobileMenu = document.getElementById('mobile-menu');
+  if (burger && mobileMenu) {
+    var backdrop = document.querySelector('.menu-backdrop');
+    var mobile = window.matchMedia('(max-width: 860px)');
+    var menuIsOpen = function () { return burger.getAttribute('aria-expanded') === 'true'; };
+    var setMenu = function (open) {
+      burger.setAttribute('aria-expanded', String(open));
+      burger.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
+      mobileMenu.toggleAttribute('inert', !open);
+      mobileMenu.closest('header').classList.toggle('menu-open', open);
+    };
+    var closeMenu = function () {
+      burger.focus();
+      setMenu(false);
+    };
+    burger.addEventListener('click', function () { setMenu(!menuIsOpen()); });
+    backdrop.addEventListener('click', closeMenu);
+    mobileMenu.addEventListener('click', function (event) {
+      if (event.target.closest('a')) closeMenu();
     });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && menuIsOpen()) closeMenu();
+    });
+    document.addEventListener('focusin', function (event) {
+      if (menuIsOpen() && event.target !== backdrop && !burger.contains(event.target) && !mobileMenu.contains(event.target)) setMenu(false);
+    });
+    mobile.addEventListener('change', function () { setMenu(false); });
+    window.addEventListener('pageshow', function () { setMenu(false); });
   }
+
 
   // Menü sayfası: kategori çubuğu aktif olanı gösterir
   var catLinks = document.querySelectorAll('.cats a');
@@ -76,7 +97,7 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) document.body.classList.remove('leaving'); });
 
   // Açık / kapalı durumu (Türkiye saatine göre)
-  // Hafta içi 09.00–21.00, hafta sonu 09.00–03.00 (gece yarısını geçer)
+  // Hafta içi 09.00–21.00, hafta sonu 09.00–02.00 (gece yarısını geçer)
   var st = document.getElementById('open-status');
   if (st) {
     var update = function () {
@@ -85,9 +106,11 @@
       var day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(get('weekday'));
       var m = parseInt(get('hour'), 10) * 60 + parseInt(get('minute'), 10);
       var weekend = day === 0 || day === 6;
-      var open = (m >= 540 && (weekend || m < 1260)) || (m < 180 && (day === 0 || day === 1));
+      var open = (m >= 540 && (weekend || m < 1260)) || (m < 120 && (day === 0 || day === 1));
       st.classList.toggle('closed', !open);
-      st.lastChild.textContent = open ? 'Şu an açık' : "Şu an kapalı · 09.00'da açılıyor";
+      var label = st.querySelector('span');
+      var message = open ? 'Şu an açık' : (m < 540 ? "Kapalı · 09.00'da açılıyor" : "Kapalı · Yarın 09.00'da açılıyor");
+      if (label.textContent !== message) label.textContent = message;
     };
     update();
     setInterval(update, 60000);
